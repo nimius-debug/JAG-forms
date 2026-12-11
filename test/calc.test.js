@@ -70,3 +70,8 @@ test("bad theme color falls back to default", () => {
   const s = computePaystub({ ...base, themeColor: "red;}", earnings: [{ amount: 1 }] });
   assert.equal(s.themeColor, "#1f4e79");
 });
+
+test("template defaults to simple", () => {
+  assert.equal(computePaystub({ ...base, earnings: [{ amount: 1 }] }).template, "simple");
+  assert.equal(computePaystub({ ...base, template: "pro", earnings: [{ amount: 1 }] }).template, "pro");
+});

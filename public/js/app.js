@@ -143,6 +143,7 @@ function blankState() {
     earnings: [{ description: "Regular" }],
     deductions: DEFAULT_DEDUCTIONS,
     themeColor: "#1f4e79",
+    template: "simple",
   };
 }
 
@@ -170,6 +171,7 @@ function sampleState() {
       { description: "Health insurance", kind: "post-tax", amount: "45.00", ytdPrior: "1035.00" },
     ],
     themeColor: "#1f4e79",
+    template: "simple",
     memo: "",
   };
 }
@@ -199,6 +201,13 @@ function renderPreview(stub) {
       `<tr><td colspan="3" class="muted">No deductions</td></tr>`;
 
   preview.style.setProperty("--accent", stub.themeColor);
+  preview.dataset.template = stub.template;
+  if (stub.template === "simple" || stub.template === "pro") {
+    preview.innerHTML = stub.template === "simple" ? simpleHtml(stub) : proHtml(stub);
+    if (t.net.current < 0) setStatus("Deductions are larger than gross pay, so net pay is negative.", "warn");
+    else if (statusEl.dataset.kind === "warn") setStatus("");
+    return;
+  }
   preview.innerHTML = `
     <div class="stub-head">
       <div class="stub-employer">
@@ -257,6 +266,84 @@ function renderPreview(stub) {
 
   if (t.net.current < 0) setStatus("Deductions are larger than gross pay, so net pay is negative.", "warn");
   else if (statusEl.dataset.kind === "warn") setStatus("");
+}
+
+const fmtRate = (r) => Number(r).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+
+/** Preview for the classic "Simple" template (mirrors the boxed PDF). */
+function simpleHtml(stub) {
+  const t = stub.totals;
+  const kv = (k, v) => `<div><b>${k}</b><span>${esc(v) || "-"}</span></div>`;
+  const earn = stub.earnings
+    .map(
+      (e) => `<tr><td>${esc(e.description)}</td><td>${e.rate !== null ? fmtRate(e.rate) : "-"}</td>
+        <td>${e.hours !== null ? formatNumber(e.hours) : "-"}</td><td>${formatMoney(e.current)}</td></tr>`,
+    )
+    .join("");
+  const ded = stub.contractor
+    ? `<tr><td colspan="3">No taxes withheld (contractor)</td></tr>`
+    : stub.deductions
+        .map((d) => `<tr><td>${esc(d.description)}</td><td>${formatMoney(d.current)}</td><td>${formatMoney(d.ytd)}</td></tr>`)
+        .join("");
+  return `<div class="simple">
+    <div class="s-head">
+      <div class="s-employer">${logoDataUrl ? `<img src="${logoDataUrl}" alt="" class="stub-logo" />` : ""}
+        <div><b>${esc(stub.employer.name) || "Employer name"}</b><div>${esc([stub.employer.address1, stub.employer.address2].filter(Boolean).join(", "))}</div></div></div>
+      <b>EARNING STATEMENT</b>
+    </div>
+    <div class="s-row s-info">
+      ${kv("EMPLOYEE NAME", stub.employee.name)}${kv("SSN", stub.employee.ssn)}${kv("EMPL ID", stub.employee.id)}
+      ${kv("CHECK NO", stub.period.checkNumber)}${kv("REPORTING PERIOD", `${formatDate(stub.period.start)} - ${formatDate(stub.period.end)}`)}
+      ${kv("PAY DATE", formatDate(stub.period.payDate))}
+    </div>
+    <div class="s-split">
+      <table><thead><tr><th>EARNINGS</th><th>RATE</th><th>HOURS</th><th>GROSS</th></tr></thead><tbody>${earn}</tbody></table>
+      <table><thead><tr><th>DEDUCTIONS</th><th>CURR TOTAL</th><th>YTD TOTAL</th></tr></thead><tbody>${ded}</tbody></table>
+    </div>
+    <div class="s-split s-totals">
+      <div class="s-row">${kv("YTD GROSS", formatMoney(t.gross.ytd))}${kv("YTD DEDUCTIONS", formatMoney(t.deductions.ytd))}${kv("YTD NET", formatMoney(t.net.ytd))}</div>
+      <div class="s-row">${kv("GROSS PAY", formatMoney(t.gross.current))}${kv("DEDUCTIONS", formatMoney(t.deductions.current))}${kv("NET PAY", formatMoney(t.net.current))}</div>
+    </div>
+  </div>${stub.memo ? `<p class="memo">Memo: ${esc(stub.memo)}</p>` : ""}`;
+}
+
+/** Preview for the "Pro" template (the original HTML template). */
+function proHtml(stub) {
+  const t = stub.totals;
+  const earn = stub.earnings
+    .map(
+      (e) => `<tr><td>${esc(e.description)}</td><td>${e.hours !== null ? formatNumber(e.hours) : "-"}</td>
+        <td>${e.rate !== null ? fmtRate(e.rate) : "-"}</td><td>${formatMoney(e.current)}</td></tr>`,
+    )
+    .join("");
+  const ded = stub.contractor
+    ? `<tr><td colspan="3">No taxes withheld (contractor)</td></tr>`
+    : stub.deductions
+        .map((d) => `<tr><td>${esc(d.description)}</td><td>${formatMoney(d.current)}</td><td>${formatMoney(d.ytd)}</td></tr>`)
+        .join("");
+  return `<div class="pro">
+    <table class="p-top"><tr>
+      <td>${logoDataUrl ? `<img src="${logoDataUrl}" alt="" class="stub-logo" />` : ""}${esc(stub.employer.name) || "Employer name"}<br>${esc(
+        [stub.employer.address1, stub.employer.address2].filter(Boolean).join(", "),
+      )}</td>
+      <td><h3>EARNING STATEMENT</h3></td></tr></table>
+    <table class="p-info">
+      <tr><th>Employee Info</th><th>SSN</th><th>Pay Period</th><th>Pay Date</th><th>Empl ID</th><th>Check No</th></tr>
+      <tr><td>${[stub.employee.name, stub.employee.address1, stub.employee.address2].filter(Boolean).map(esc).join("<br>")}</td>
+        <td>${esc(stub.employee.ssn) || "-"}</td><td>${esc(formatDate(stub.period.start))} -<br>${esc(formatDate(stub.period.end))}</td>
+        <td>${esc(formatDate(stub.period.payDate))}</td><td>${esc(stub.employee.id) || "-"}</td><td>${esc(stub.period.checkNumber) || "-"}</td></tr>
+    </table>
+    <div class="p-split">
+      <table><tr><th>Earnings</th><th>Hours</th><th>Rate</th><th>Total</th></tr>${earn}</table>
+      <table class="p-zebra"><tr><th>Deductions</th><th>Total</th><th>YTD</th></tr>${ded}</table>
+    </div>
+    <table class="p-sum">
+      <tr><th>YTD Gross</th><th>YTD Deductions</th><th>YTD Net Pay</th><th>Gross Pay</th><th>Deductions</th><th>Net Pay</th></tr>
+      <tr><td>${formatMoney(t.gross.ytd)}</td><td>${formatMoney(t.deductions.ytd)}</td><td>${formatMoney(t.net.ytd)}</td>
+        <td>${formatMoney(t.gross.current)}</td><td>${formatMoney(t.deductions.current)}</td><td>${formatMoney(t.net.current)}</td></tr>
+    </table>
+    ${stub.memo ? `<p class="memo">Memo: ${esc(stub.memo)}</p>` : ""}
+  </div>`;
 }
 
 function setStatus(msg, kind = "") {

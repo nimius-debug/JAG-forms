@@ -54,3 +54,12 @@ test("non-API paths go to static assets; GET on API is 405", async () => {
   const g = await worker.fetch(new Request("https://x.test/api/paystub"), env);
   assert.equal(g.status, 405);
 });
+
+test("every template renders a PDF", async () => {
+  for (const template of ["simple", "pro", "modern", "bogus"]) {
+    const res = await post({ data: { ...data, template } });
+    assert.equal(res.status, 200, template);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    assert.equal(new TextDecoder().decode(bytes.slice(0, 5)), "%PDF-");
+  }
+});

@@ -106,7 +106,14 @@
         <fieldset>
           <legend>Look and notes</legend>
           <div class="grid2">
-            <label>Accent color <input type="color" name="themeColor" value="#1f4e79" /></label>
+            <label>Template
+              <select name="template">
+                <option value="simple">Simple (classic boxed)</option>
+                <option value="pro">Pro (themed tables)</option>
+                <option value="modern">Modern</option>
+              </select>
+            </label>
+            <label>Accent color <span class="hint">(Pro and Modern)</span> <input type="color" name="themeColor" value="#1f4e79" /></label>
             <label>Memo <span class="hint">(optional, printed at the bottom)</span> <input name="memo" maxlength="200" /></label>
           </div>
         </fieldset>
