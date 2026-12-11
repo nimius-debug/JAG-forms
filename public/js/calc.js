@@ -14,6 +14,7 @@ export const ADDITIONAL_MEDICARE_RATE = 0.009;
 export const ADDITIONAL_MEDICARE_THRESHOLD = 200000;
 
 export const DEDUCTION_KINDS = ["tax", "pre-tax", "post-tax"];
+export const TEMPLATES = ["simple", "pro", "modern"];
 
 /** Round to cents, avoiding float drift like 0.1 + 0.2. */
 export function round2(n) {
@@ -152,6 +153,7 @@ export function computePaystub(input = {}) {
 
   return {
     contractor,
+    template: TEMPLATES.includes(input.template) ? input.template : "simple",
     themeColor: /^#[0-9a-fA-F]{6}$/.test(input.themeColor || "") ? input.themeColor : "#1f4e79",
     employer: {
       name: cleanText(employer.name, 80),

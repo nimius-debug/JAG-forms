@@ -68,6 +68,16 @@ export async function renderPaystubPdf(stub, opts = {}) {
     page.drawText(t, { x: x + dx, y, size, font: f, color });
   };
 
+  const ctx = { doc, page, font, bold, text, accent, light, black, grey, stub, opts };
+  if (stub.template === "simple") {
+    await drawSimple(ctx);
+    return doc.save();
+  }
+  if (stub.template === "pro") {
+    await drawPro(ctx);
+    return doc.save();
+  }
+
   let y = PAGE_H - M;
 
   // ---- Header ----------------------------------------------------------
@@ -259,4 +269,218 @@ export async function renderPaystubPdf(stub, opts = {}) {
   text("Keep this statement for your records.", M, y, { size: 7.5, color: grey });
 
   return doc.save();
+}
+
+async function embedLogo(doc, logo) {
+  if (!logo) return null;
+  try {
+    return logo.type === "png" ? await doc.embedPng(logo.bytes) : await doc.embedJpg(logo.bytes);
+  } catch {
+    return null;
+  }
+}
+
+/** Draw a logo scaled into a box; returns the width used (0 if none). */
+async function drawLogo({ doc, page, opts }, x, yTop, maxW, maxH) {
+  const img = await embedLogo(doc, opts.logo);
+  if (!img) return 0;
+  const scale = Math.min(maxW / img.width, maxH / img.height);
+  page.drawImage(img, { x, y: yTop - img.height * scale, width: img.width * scale, height: img.height * scale });
+  return img.width * scale;
+}
+
+/**
+ * "Simple" template: the original JAG Forms ReportLab layout (boxed earning
+ * statement with a center divider), extended to list every earnings and
+ * deduction line.
+ */
+async function drawSimple(ctx) {
+  const { page, font, bold, text, stub } = ctx;
+  const ink = rgb(0, 0, 0);
+  const L = 20;
+  const R = PAGE_W - 20;
+  const top = PAGE_H - 37;
+  const mid = 285;
+  const head = (label, value, x, y, maxWidth) => {
+    text(label, x, y, { size: 10, f: bold, color: ink });
+    text(value, x, y - 13, { size: 10, color: ink, maxWidth });
+  };
+  const line = (x1, y1, x2, y2) =>
+    page.drawLine({ start: { x: x1, y: y1 }, end: { x: x2, y: y2 }, thickness: 1, color: ink });
+
+  // Header: employer (with optional logo) and title
+  const logoW = await drawLogo(ctx, 30, top - 6, 60, 26);
+  const cx = logoW ? 30 + logoW + 8 : 30;
+  text(stub.employer.name || "Employer", cx, top - 13, { size: 11, f: bold, color: ink, maxWidth: 330 });
+  const addr = [stub.employer.address1, stub.employer.address2].filter(Boolean).join(", ");
+  text(addr, cx, top - 27, { size: 10, color: ink, maxWidth: 330 });
+  text("EARNING STATEMENT", R - 10, top - 18, { size: 11, f: bold, color: ink, align: "right" });
+  line(L, top - 33, R, top - 33);
+
+  // Employee / period row
+  let y = top - 45;
+  head("EMPLOYEE NAME", stub.employee.name, 30, y, 145);
+  head("SSN", stub.employee.ssn || "-", 180, y, 65);
+  head("EMPL ID", stub.employee.id || "-", 250, y, 55);
+  head("CHECK NO", stub.period.checkNumber || "-", 310, y, 75);
+  head("REPORTING PERIOD", `${formatDate(stub.period.start)} - ${formatDate(stub.period.end)}`, 390, y, 130);
+  head("PAY DATE", formatDate(stub.period.payDate), 525, y, 65);
+  const rowTop = top - 63;
+  line(L, rowTop, R, rowTop);
+
+  // Left: earnings lines
+  y = rowTop - 12;
+  text("EARNINGS", 30, y, { size: 10, f: bold, color: ink });
+  text("RATE", 120, y, { size: 10, f: bold, color: ink });
+  text("HOURS", 168, y, { size: 10, f: bold, color: ink });
+  text("GROSS", 218, y, { size: 10, f: bold, color: ink });
+  let ey = y - 15;
+  for (const e of stub.earnings) {
+    text(e.description, 30, ey, { size: 10, color: ink, maxWidth: 86 });
+    text(e.rate !== null ? formatRate(e.rate) : "-", 120, ey, { size: 10, color: ink, maxWidth: 46 });
+    text(e.hours !== null ? formatNumber(e.hours) : "-", 168, ey, { size: 10, color: ink, maxWidth: 48 });
+    text(formatMoney(e.current), 218, ey, { size: 10, color: ink, maxWidth: 64 });
+    ey -= 15;
+  }
+
+  // Right: deductions with current and YTD
+  text("DEDUCTIONS", 300, y, { size: 10, f: bold, color: ink });
+  text("CURR TOTAL", 420, y, { size: 10, f: bold, color: ink });
+  text("YTD TOTAL", 515, y, { size: 10, f: bold, color: ink });
+  let dy = y - 15;
+  if (stub.contractor) {
+    text("No taxes withheld (contractor)", 300, dy, { size: 10, color: ink });
+    dy -= 15;
+  }
+  for (const d of stub.deductions) {
+    text(d.description, 300, dy, { size: 10, color: ink, maxWidth: 115 });
+    text(formatMoney(d.current), 420, dy, { size: 10, color: ink });
+    text(formatMoney(d.ytd), 515, dy, { size: 10, color: ink });
+    dy -= 15;
+  }
+
+  // Bottom totals, at the original position unless the lines need more room
+  const bottomLine = Math.min(top - 213, Math.min(ey, dy) - 4);
+  line(mid, rowTop, mid, bottomLine - 42);
+  line(L, bottomLine, R, bottomLine);
+  y = bottomLine - 12;
+  const t = stub.totals;
+  head("YTD GROSS", formatMoney(t.gross.ytd), 30, y, 78);
+  head("YTD DEDUCTIONS", formatMoney(t.deductions.ytd), 110, y, 105);
+  head("YTD NET", formatMoney(t.net.ytd), 218, y, 64);
+  head("GROSS PAY", formatMoney(t.gross.current), 300, y, 115);
+  head("DEDUCTIONS", formatMoney(t.deductions.current), 420, y, 90);
+  head("NET PAY", formatMoney(t.net.current), 515, y, 75);
+
+  const boxBottom = bottomLine - 42;
+  page.drawRectangle({ x: L, y: boxBottom, width: R - L, height: top - boxBottom, borderColor: ink, borderWidth: 1 });
+  if (stub.memo) text("Memo: " + stub.memo, L, boxBottom - 14, { size: 9, color: ink, maxWidth: R - L });
+}
+
+/**
+ * "Pro" template: the original JAG Forms HTML template (themed header cells,
+ * thick black border, statutory deductions table and a YTD summary row).
+ */
+async function drawPro(ctx) {
+  const { page, font, bold, text, stub } = ctx;
+  const ink = rgb(0, 0, 0);
+  const headerBg = tint(stub.themeColor, 0.7);
+  const zebra = rgb(0.949, 0.949, 0.949);
+  const outerL = M;
+  const outerR = PAGE_W - M;
+  const L = outerL + 10;
+  const R = outerR - 10;
+  const W = R - L;
+  const top = PAGE_H - M;
+  const pad = 7;
+  const rowH = 20;
+
+  const headerRow = (x, y, widths, labels) => {
+    let cx = x;
+    widths.forEach((w, i) => {
+      page.drawRectangle({ x: cx, y: y - rowH, width: w, height: rowH, color: headerBg });
+      text(labels[i], cx + pad, y - 13.5, { size: 9, f: bold, color: ink, maxWidth: w - pad * 2 });
+      cx += w;
+    });
+    return y - rowH;
+  };
+
+  // Employer and title
+  let y = top - 12;
+  const logoW = await drawLogo(ctx, L + pad, y, 70, 32);
+  const cx = L + pad + (logoW ? logoW + 8 : 0);
+  text(stub.employer.name || "Employer", cx, y - 12, { size: 10, color: ink, maxWidth: W / 2 - 20 });
+  const addr = [stub.employer.address1, stub.employer.address2].filter(Boolean).join(", ");
+  text(addr, cx, y - 24, { size: 10, color: ink, maxWidth: W / 2 - 20 });
+  text("EARNING STATEMENT", R - pad, y - 18, { size: 13, f: bold, color: ink, align: "right" });
+  y -= 46;
+
+  // Employee info table (35/15/15/15/10/10)
+  const w6 = [0.31, 0.14, 0.16, 0.13, 0.13, 0.13].map((f) => f * W);
+  y = headerRow(L, y, w6, ["Employee Info", "SSN", "Pay Period", "Pay Date", "Empl ID", "Check No"]);
+  const info = [stub.employee.name, stub.employee.address1, stub.employee.address2].filter(Boolean);
+  const vals = [
+    null,
+    stub.employee.ssn || "-",
+    `${formatDate(stub.period.start)} -`,
+    formatDate(stub.period.payDate),
+    stub.employee.id || "-",
+    stub.period.checkNumber || "-",
+  ];
+  let vx = L;
+  info.forEach((l, i) => text(l, L + pad, y - 14 - i * 12, { size: 9, color: ink, maxWidth: w6[0] - pad * 2 }));
+  vals.forEach((v, i) => {
+    if (v !== null) text(v, vx + pad, y - 14, { size: 9, color: ink, maxWidth: w6[i] - pad * 2 });
+    vx += w6[i];
+  });
+  text(formatDate(stub.period.end), L + w6[0] + w6[1] + pad, y - 26, { size: 9, color: ink });
+  y -= Math.max(2, info.length) * 12 + 10;
+
+  // Two columns: earnings | deductions
+  y -= 10;
+  const colW = W * 0.495;
+  const rightX = R - colW;
+  const ew = [0.34, 0.18, 0.18, 0.3].map((f) => f * colW);
+  let ey = headerRow(L, y, ew, ["Earnings", "Hours", "Rate", "Total"]);
+  for (const e of stub.earnings) {
+    let x = L;
+    [e.description, e.hours !== null ? formatNumber(e.hours) : "-", e.rate !== null ? formatRate(e.rate) : "-", formatMoney(e.current)].forEach(
+      (v, i) => {
+        text(v, x + pad, ey - 14, { size: 9, color: ink, maxWidth: ew[i] - pad * 2 });
+        x += ew[i];
+      },
+    );
+    ey -= rowH;
+  }
+
+  const dw = [0.5, 0.25, 0.25].map((f) => f * colW);
+  let dy = headerRow(rightX, y, dw, ["Deductions", "Total", "YTD"]);
+  const drows = stub.contractor
+    ? [{ description: "No taxes withheld (contractor)", current: null, ytd: null }]
+    : stub.deductions;
+  drows.forEach((d, i) => {
+    if (i % 2 === 0) page.drawRectangle({ x: rightX, y: dy - rowH, width: colW, height: rowH, color: zebra });
+    text(d.description, rightX + pad, dy - 14, { size: 9, color: ink, maxWidth: d.current === null ? colW : dw[0] - pad * 2 });
+    if (d.current !== null) {
+      text(formatMoney(d.current), rightX + dw[0] + pad, dy - 14, { size: 9, color: ink, maxWidth: dw[1] - pad * 2 });
+      text(formatMoney(d.ytd), rightX + dw[0] + dw[1] + pad, dy - 14, { size: 9, color: ink, maxWidth: dw[2] - pad * 2 });
+    }
+    dy -= rowH;
+  });
+  y = Math.min(ey, dy) - 20;
+
+  // Summary row
+  const ws = Array(6).fill(W / 6);
+  y = headerRow(L, y, ws, ["YTD Gross", "YTD Deductions", "YTD Net Pay", "Gross Pay", "Deductions", "Net Pay"]);
+  const t = stub.totals;
+  [t.gross.ytd, t.deductions.ytd, t.net.ytd, t.gross.current, t.deductions.current, t.net.current].forEach((v, i) => {
+    text(formatMoney(v), L + i * ws[0] + pad, y - 14, { size: 9, color: ink, maxWidth: ws[0] - pad * 2 });
+  });
+  y -= rowH + 10;
+  if (stub.memo) {
+    text("Memo: " + stub.memo, L + pad, y - 4, { size: 8.5, color: ink, maxWidth: W - pad * 2 });
+    y -= 16;
+  }
+
+  page.drawRectangle({ x: outerL, y, width: outerR - outerL, height: top - y, borderColor: ink, borderWidth: 3 });
 }
