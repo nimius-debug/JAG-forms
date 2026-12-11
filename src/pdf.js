@@ -355,6 +355,10 @@ async function drawSimple(ctx) {
     text("No taxes withheld (contractor)", 300, dy, { size: 10, color: ink });
     dy -= 15;
   }
+  if (!stub.contractor && !stub.deductions.length) {
+    text("No deductions withheld", 300, dy, { size: 10, color: ink });
+    dy -= 15;
+  }
   for (const d of stub.deductions) {
     text(d.description, 300, dy, { size: 10, color: ink, maxWidth: 115 });
     text(formatMoney(d.current), 420, dy, { size: 10, color: ink });
@@ -460,7 +464,9 @@ async function drawPro(ctx) {
   let dy = headerRow(rightX, y, dw, ["Deductions", "Total", "YTD"]);
   const drows = stub.contractor
     ? [{ description: "No taxes withheld (contractor)", current: null, ytd: null }]
-    : stub.deductions;
+    : stub.deductions.length
+      ? stub.deductions
+      : [{ description: "No deductions withheld", current: null, ytd: null }];
   drows.forEach((d, i) => {
     if (i % 2 === 0) page.drawRectangle({ x: rightX, y: dy - rowH, width: colW, height: rowH, color: zebra });
     text(d.description, rightX + pad, dy - 14, { size: 9, color: ink, maxWidth: d.current === null ? colW : dw[0] - pad * 2 });
