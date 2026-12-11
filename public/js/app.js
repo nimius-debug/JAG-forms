@@ -284,7 +284,7 @@ function simpleHtml(stub) {
     ? `<tr><td colspan="3">No taxes withheld (contractor)</td></tr>`
     : stub.deductions
         .map((d) => `<tr><td>${esc(d.description)}</td><td>${formatMoney(d.current)}</td><td>${formatMoney(d.ytd)}</td></tr>`)
-        .join("");
+        .join("") || `<tr><td colspan="3">No deductions withheld</td></tr>`;
   return `<div class="simple">
     <div class="s-head">
       <div class="s-employer">${logoDataUrl ? `<img src="${logoDataUrl}" alt="" class="stub-logo" />` : ""}
@@ -320,7 +320,7 @@ function proHtml(stub) {
     ? `<tr><td colspan="3">No taxes withheld (contractor)</td></tr>`
     : stub.deductions
         .map((d) => `<tr><td>${esc(d.description)}</td><td>${formatMoney(d.current)}</td><td>${formatMoney(d.ytd)}</td></tr>`)
-        .join("");
+        .join("") || `<tr><td colspan="3">No deductions withheld</td></tr>`;
   return `<div class="pro">
     <table class="p-top"><tr>
       <td>${logoDataUrl ? `<img src="${logoDataUrl}" alt="" class="stub-logo" />` : ""}${esc(stub.employer.name) || "Employer name"}<br>${esc(
