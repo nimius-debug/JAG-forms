@@ -15,6 +15,9 @@ export const ADDITIONAL_MEDICARE_THRESHOLD = 200000;
 
 export const DEDUCTION_KINDS = ["tax", "pre-tax", "post-tax"];
 export const TEMPLATES = ["simple", "pro", "modern"];
+// Most lines that still fit on one US Letter page in every template.
+export const MAX_EARNINGS = 12;
+export const MAX_DEDUCTIONS = 15;
 
 /** Round to cents, avoiding float drift like 0.1 + 0.2. */
 export function round2(n) {
@@ -96,7 +99,7 @@ export function computePaystub(input = {}) {
   const period = input.period || {};
 
   const earnings = (Array.isArray(input.earnings) ? input.earnings : [])
-    .slice(0, 20)
+    .slice(0, MAX_EARNINGS)
     .map((e) => {
       const hours = num(e.hours);
       const rate = num(e.rate);
@@ -116,7 +119,7 @@ export function computePaystub(input = {}) {
   const deductions = contractor
     ? []
     : (Array.isArray(input.deductions) ? input.deductions : [])
-        .slice(0, 30)
+        .slice(0, MAX_DEDUCTIONS)
         .map((d) => {
           const current = round2(num(d.amount));
           const ytdPrior = round2(num(d.ytdPrior));

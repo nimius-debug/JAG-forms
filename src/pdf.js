@@ -18,8 +18,7 @@ function tint(hex, amount) {
 
 /** Standard PDF fonts only cover WinAnsi; fold accents and replace the rest. */
 function safe(text) {
-  return String(text ?? "")
-    .split("")
+  return Array.from(String(text ?? ""))
     .map((ch) => {
       const c = ch.charCodeAt(0);
       if (c >= 32 && c < 127) return ch;
@@ -62,6 +61,10 @@ export async function renderPaystubPdf(stub, opts = {}) {
   const grey = rgb(0.4, 0.4, 0.45);
 
   const text = (s, x, y, { size = 9, f = font, color = black, maxWidth, align = "left" } = {}) => {
+    // Never cut off a number: shrink it to fit instead.
+    if (maxWidth && /^-?\$?[\d,.]+$/.test(String(s))) {
+      while (size > 5 && f.widthOfTextAtSize(String(s), size) > maxWidth) size -= 0.5;
+    }
     const t = maxWidth ? fit(s, f, size, maxWidth) : safe(s);
     const w = f.widthOfTextAtSize(t, size);
     const dx = align === "right" ? -w : align === "center" ? -w / 2 : 0;

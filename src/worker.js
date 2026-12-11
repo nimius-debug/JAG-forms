@@ -1,4 +1,4 @@
-import { computePaystub } from "../public/js/calc.js";
+import { computePaystub, MAX_EARNINGS, MAX_DEDUCTIONS } from "../public/js/calc.js";
 import { renderPaystubPdf } from "./pdf.js";
 
 const MAX_BODY_BYTES = 2_500_000; // JSON + an optional logo of up to ~1.5 MB
@@ -55,7 +55,11 @@ export async function handlePaystub(request) {
     return json(400, { error: err.message });
   }
 
-  const stub = computePaystub(body.data || {});
+  const raw = body.data || {};
+  if ((raw.earnings?.length || 0) > MAX_EARNINGS || (raw.deductions?.length || 0) > MAX_DEDUCTIONS) {
+    return json(400, { error: `Use at most ${MAX_EARNINGS} earnings lines and ${MAX_DEDUCTIONS} deduction lines.` });
+  }
+  const stub = computePaystub(raw);
   if (!stub.employer.name || !stub.employee.name) {
     return json(400, { error: "Employer name and employee name are required." });
   }

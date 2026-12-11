@@ -1,4 +1,4 @@
-import { computePaystub, computeFica, formatMoney, formatNumber, formatDate, round2, num } from "./calc.js";
+import { computePaystub, computeFica, MAX_EARNINGS, MAX_DEDUCTIONS, formatMoney, formatNumber, formatDate, round2, num } from "./calc.js";
 
 const STORAGE_KEY = "jagforms.paystub.v1";
 const form = document.getElementById("form");
@@ -205,7 +205,7 @@ function renderPreview(stub) {
   if (stub.template === "simple" || stub.template === "pro") {
     preview.innerHTML = stub.template === "simple" ? simpleHtml(stub) : proHtml(stub);
     if (t.net.current < 0) setStatus("Deductions are larger than gross pay, so net pay is negative.", "warn");
-    else if (statusEl.dataset.kind === "warn") setStatus("");
+    else if (statusEl.dataset.kind === "warn" && !hasUnprintable(readForm())) setStatus("");
     return;
   }
   preview.innerHTML = `
@@ -265,7 +265,7 @@ function renderPreview(stub) {
     ${stub.memo ? `<p class="muted memo">Memo: ${esc(stub.memo)}</p>` : ""}`;
 
   if (t.net.current < 0) setStatus("Deductions are larger than gross pay, so net pay is negative.", "warn");
-  else if (statusEl.dataset.kind === "warn") setStatus("");
+  else if (statusEl.dataset.kind === "warn" && !hasUnprintable(readForm())) setStatus("");
 }
 
 const fmtRate = (r) => Number(r).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
@@ -351,8 +351,17 @@ function setStatus(msg, kind = "") {
   statusEl.dataset.kind = kind;
 }
 
+/** Characters the PDF's standard fonts can't print (they show as "?"). */
+function hasUnprintable(data) {
+  const all = JSON.stringify([data.employer, data.employee, data.earnings, data.deductions, data.memo]);
+  return /[^\u0000-\u00ff\u2010-\u2026]/.test(all);
+}
+
 function refresh() {
   const data = readForm();
+  document.getElementById("add-earning").disabled = earningsBody.rows.length >= MAX_EARNINGS;
+  document.getElementById("add-deduction").disabled = deductionsBody.rows.length >= MAX_DEDUCTIONS;
+  if (hasUnprintable(data)) setStatus("Some characters (e.g. emoji or non-Latin letters) can't be printed in the PDF and will show as \"?\".", "warn");
   document.getElementById("deductions-fieldset").disabled = data.contractor === true;
   renderPreview(computePaystub(data));
   try {
