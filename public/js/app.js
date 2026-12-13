@@ -335,7 +335,7 @@ function proHtml(stub) {
     </table>
     <div class="p-split">
       <table><tr><th>Earnings</th><th>Hours</th><th>Rate</th><th>Total</th></tr>${earn}</table>
-      <table class="p-zebra"><tr><th>Deductions</th><th>Total</th><th>YTD</th></tr>${ded}</table>
+      <table class="p-zebra"><tr><th>Statutory Deductions</th><th>Total</th><th>YTD</th></tr>${ded}</table>
     </div>
     <table class="p-sum">
       <tr><th>YTD Gross</th><th>YTD Deductions</th><th>YTD Net Pay</th><th>Gross Pay</th><th>Deductions</th><th>Net Pay</th></tr>
