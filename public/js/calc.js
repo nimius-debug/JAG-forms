@@ -94,6 +94,7 @@ function cleanText(v, max = 120) {
  */
 export function computePaystub(input = {}) {
   const contractor = input.contractor === true || input.contractor === "true";
+  const showZero = input.showZeroDeductions === true || input.showZeroDeductions === "true";
   const employer = input.employer || {};
   const employee = input.employee || {};
   const period = input.period || {};
@@ -131,7 +132,7 @@ export function computePaystub(input = {}) {
             ytd: round2(ytdPrior + current),
           };
         })
-        .filter((d) => d.current !== 0 || d.ytd !== 0);
+        .filter((d) => d.current !== 0 || d.ytd !== 0 || (showZero && d.description !== "Deduction"));
 
   const sum = (arr, key) => round2(arr.reduce((acc, x) => acc + x[key], 0));
   const byKind = (k) => deductions.filter((d) => d.kind === k);

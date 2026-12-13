@@ -461,7 +461,7 @@ async function drawPro(ctx) {
   }
 
   const dw = [0.5, 0.25, 0.25].map((f) => f * colW);
-  let dy = headerRow(rightX, y, dw, ["Deductions", "Total", "YTD"]);
+  let dy = headerRow(rightX, y, dw, ["Statutory Deductions", "Total", "YTD"]);
   const drows = stub.contractor
     ? [{ description: "No taxes withheld (contractor)", current: null, ytd: null }]
     : stub.deductions.length

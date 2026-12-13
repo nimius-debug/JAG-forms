@@ -75,3 +75,11 @@ test("template defaults to simple", () => {
   assert.equal(computePaystub({ ...base, earnings: [{ amount: 1 }] }).template, "simple");
   assert.equal(computePaystub({ ...base, template: "pro", earnings: [{ amount: 1 }] }).template, "pro");
 });
+
+test("showZeroDeductions keeps named $0 lines", () => {
+  const d = [{ description: "Federal Tax", kind: "tax", amount: "" }, { description: "", kind: "tax", amount: "" }];
+  const off = computePaystub({ ...base, earnings: [{ amount: 300 }], deductions: d });
+  const on = computePaystub({ ...base, earnings: [{ amount: 300 }], deductions: d, showZeroDeductions: true });
+  assert.equal(off.deductions.length, 0);
+  assert.deepEqual(on.deductions.map((x) => [x.description, x.current, x.ytd]), [["Federal Tax", 0, 0]]);
+});
